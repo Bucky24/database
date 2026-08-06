@@ -172,6 +172,31 @@ describe('model', async () => {
                     });
                 });
             });
+
+            it('should handle a float field', async () => {
+                const model = Model.create({
+                    table: "table",
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.FLOAT,
+                        },
+                    },
+                });
+                await model.init();
+
+                await assertThrows(async () => {
+                    await model.insert({
+                        foo: 'blah',
+                    });
+                });
+
+                await model.insert({
+                    foo: 6.5,
+                });
+
+                const rows = await model.search({});
+                assert.strictEqual(rows, [{ id: 1, foo: 6.5 }]);
+            });
         });
         
         describe('insert', () => {

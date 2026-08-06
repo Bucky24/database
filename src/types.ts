@@ -11,6 +11,7 @@ export enum FIELD_TYPE {
     BIGINT='type/big_int',
     JSON='type/json',
     BOOLEAN='type/boolean',
+    FLOAT='type/float',
 };
 
 export enum FIELD_META {
