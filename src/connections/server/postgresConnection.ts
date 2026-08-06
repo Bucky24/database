@@ -70,6 +70,8 @@ export default class PostgresConnection extends Connection {
     static _getColumnFromType(type: FIELD_TYPE, fieldData: Field) {
         if (type === FIELD_TYPE.INT) {
             return 'INT';
+        } else if (type === FIELD_TYPE.FLOAT) {
+            return 'FLOAT';
         } else if (type === FIELD_TYPE.STRING) {
             if (fieldData.size) {
                 return `VARCHAR(${fieldData.size})`;

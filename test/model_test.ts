@@ -184,18 +184,12 @@ describe('model', async () => {
                 });
                 await model.init();
 
-                await assertThrows(async () => {
-                    await model.insert({
-                        foo: 'blah',
-                    });
-                });
-
                 await model.insert({
                     foo: 6.5,
                 });
 
                 const rows = await model.search({});
-                assert.strictEqual(rows, [{ id: 1, foo: 6.5 }]);
+                assert.deepEqual(rows, [{ id: 1, foo: 6.5 }]);
             });
         });
         

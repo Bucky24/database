@@ -208,6 +208,7 @@ The values of FIELD_TYPE are:
 | BIGINT | Larger integer value |
 | JSON | Open length text value that contains JSON data |
 | BOOLEAN | Boolean data |
+| FLOAT | Floating point data | 
 
 #### FIELD_META
 
