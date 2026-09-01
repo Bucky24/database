@@ -28,6 +28,7 @@ export interface PostgresResult {
 
 export default class PostgresConnection extends Connection {
     private connectionData: PostgresConnectionObject | PostgresConnectionUrl;
+    private fields: Fields = {};
 
     constructor(data: PostgresConnectionObject | PostgresConnectionUrl, prefix = null) {
         super(prefix);
@@ -395,7 +396,25 @@ export default class PostgresConnection extends Connection {
         }
     }
 
+    static _processRows(fields: Fields, rows: any[]) {
+        for (const row of rows) {
+            for (const key in row) {
+                const field = fields[key];
+                if (!field) {
+                    continue;
+                }
+
+                if (field.type === FIELD_TYPE.BIGINT) {
+                    // bigint specically comes back as string for whatever reason
+                    // and we can't have that
+                    row[key] = parseInt(row[key] as unknown as string, 10);
+                }
+            }
+        }
+    }
+
     async initializeTable(tableName: string, fields: Fields, indexes: IndexSettings[] = []) {
+        this.fields = fields;
         // first see if our versions table exists
         const getTableQuery = "SELECT * FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = '" + this.getTable(tableName) + "' LIMIT 1;"
 
@@ -550,6 +569,7 @@ export default class PostgresConnection extends Connection {
 
             const results = await this._query(query, values);
 
+            PostgresConnection._processRows(this.fields, results.rows);
             return results.rows;
         } catch (error: unknown) {
             if (error instanceof Error) {

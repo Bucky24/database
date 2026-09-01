@@ -1241,6 +1241,26 @@ describe('model', async () => {
                 assert.deepEqual(response.body, {});
             });
         });
+
+        it('should return bignumber as a number, not a string', async () => {
+            const model = Model.create({
+                table: "table",
+                fields: {
+                    bar: {
+                        type: FIELD_TYPE.BIGINT,
+                    },
+                },
+            });
+            await model.init();
+            await model.insert({
+                bar: 5,
+            });
+
+            const result = await model.search({});
+
+            assert.equal(typeof result[0].bar, 'number');
+            assert.equal(result[0].bar, 5);
+        });
     });
 
     describe('file specific', async () => {
