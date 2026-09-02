@@ -1242,7 +1242,7 @@ describe('model', async () => {
             });
         });
 
-        it.only('should return bignumber as a number, not a string', async () => {
+        it('should return bignumber as a number, not a string', async () => {
             const model = Model.create({
                 table: "table",
                 fields: {
