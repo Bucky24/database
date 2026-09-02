@@ -119,7 +119,7 @@ export default class MemoryConnection extends Connection {
         return newId;
     }
 
-    async search(tableName: string, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
+    async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
         try {
             let matching = [];
 
@@ -133,7 +133,7 @@ export default class MemoryConnection extends Connection {
             for (let i=startRow;i<data.rows.length;i++) {
                 const obj = data.rows[i];
                 const matches = await doesRowMatchClause(whereClause, obj, async (nested: NestedWhere) => {
-                    const rows = await this.search(nested.externalTable, nested.where);
+                    const rows = await this.search(nested.externalTable, {}, nested.where);
                     return rows.map((row) => {
                         return row[nested.externalField] ?? null;
                     });
@@ -199,7 +199,7 @@ export default class MemoryConnection extends Connection {
 
     async count(tableName: string, whereClause: WhereBuilder | NestedObject): Promise<number> {
         try {
-            const rows = await this.search(tableName, whereClause);
+            const rows = await this.search(tableName, {}, whereClause);
             return rows.length;
         } catch (error: unknown) {
             if (error instanceof Error) {

@@ -111,7 +111,7 @@ export default class FileConnection extends Connection {
         fs.writeFileSync(cacheFilePath, JSON.stringify(data, null, 4));
     }
 
-    async search(tableName: string, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
+    async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
         try {
             let matching = [];
 
@@ -121,7 +121,7 @@ export default class FileConnection extends Connection {
             for (let i=startRow;i<data.data.length;i++) {
                 const obj = data.data[i];
                 const matches = await doesRowMatchClause(whereClause, obj, async (nested: NestedWhere) => {
-                    const results = await this.search(nested.externalTable, nested.where);
+                    const results = await this.search(nested.externalTable, fields, nested.where);
                     return results.map((row) => row[nested.externalField] ?? null);
                 });
 
@@ -281,7 +281,7 @@ export default class FileConnection extends Connection {
 
     async count(tableName: string, whereClause: WhereBuilder | NestedObject): Promise<number> {
         try {
-            const rows = await this.search(tableName, whereClause);
+            const rows = await this.search(tableName, {}, whereClause);
             return rows.length;
         } catch (error: unknown) {
             if (error instanceof Error) {

@@ -47,7 +47,7 @@ export class Connection {
         throw new Error("Connection must override initalizeTable");
     }
 
-    async search(tableName: string, whereClause: WhereBuilder | NestedObject, order?: OrderObj | null, limit?: number | null, offset?: number | null): Promise<any[]> {
+    async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj | null, limit?: number | null, offset?: number | null): Promise<any[]> {
         throw new Error("Connection must override search");
     }
 

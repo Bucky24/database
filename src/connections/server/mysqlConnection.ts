@@ -509,7 +509,7 @@ export default class MysqlConnection extends Connection {
         return result.insertId;
     }
 
-    async search(tableName: string, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
+    async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
         try {
             let query = "SELECT * FROM `" + tableName + "`";
 

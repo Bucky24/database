@@ -361,7 +361,7 @@ export class Model<T> {
             }
         }
 
-        const result = await connection.search(this.table, queryData, order, limit, offset);
+        const result = await connection.search(this.table, this.fields, queryData, order, limit, offset);
 
         return result.map((item) => {
             return this.processResult(item);

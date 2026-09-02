@@ -1260,6 +1260,9 @@ describe('model', async () => {
 
             assert.equal(typeof result[0].bar, 'number');
             assert.equal(result[0].bar, 5);
+
+            const result2 = await model.get(result[0].id);
+            assert.equal(typeof result2.bar, 'number');
         });
     });
 

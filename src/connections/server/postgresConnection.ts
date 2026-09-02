@@ -28,7 +28,6 @@ export interface PostgresResult {
 
 export default class PostgresConnection extends Connection {
     private connectionData: PostgresConnectionObject | PostgresConnectionUrl;
-    private fields: Fields = {};
 
     constructor(data: PostgresConnectionObject | PostgresConnectionUrl, prefix = null) {
         super(prefix);
@@ -414,7 +413,6 @@ export default class PostgresConnection extends Connection {
     }
 
     async initializeTable(tableName: string, fields: Fields, indexes: IndexSettings[] = []) {
-        this.fields = fields;
         // first see if our versions table exists
         const getTableQuery = "SELECT * FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = '" + this.getTable(tableName) + "' LIMIT 1;"
 
@@ -526,7 +524,7 @@ export default class PostgresConnection extends Connection {
         return result.rows[0].id;
     }
 
-    async search(tableName: string, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number) {
+    async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number) {
         try {
             let query = "SELECT * FROM \"" + tableName + "\"";
 
@@ -569,7 +567,7 @@ export default class PostgresConnection extends Connection {
 
             const results = await this._query(query, values);
 
-            PostgresConnection._processRows(this.fields, results.rows);
+            PostgresConnection._processRows(fields, results.rows);
             return results.rows;
         } catch (error: unknown) {
             if (error instanceof Error) {
