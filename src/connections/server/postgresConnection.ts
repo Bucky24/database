@@ -406,7 +406,9 @@ export default class PostgresConnection extends Connection {
                 if (field.type === FIELD_TYPE.BIGINT) {
                     // bigint specically comes back as string for whatever reason
                     // and we can't have that
-                    row[key] = parseInt(row[key] as unknown as string, 10);
+                    if (row[key] !== undefined && row[key] !== null) {
+                        row[key] = parseInt(row[key] as unknown as string, 10);
+                    }
                 }
             }
         }

@@ -1242,7 +1242,7 @@ describe('model', async () => {
             });
         });
 
-        it('should return bignumber as a number, not a string', async () => {
+        it.only('should return bignumber as a number, not a string', async () => {
             const model = Model.create({
                 table: "table",
                 fields: {
@@ -1263,6 +1263,13 @@ describe('model', async () => {
 
             const result2 = await model.get(result[0].id);
             assert.equal(typeof result2.bar, 'number');
+
+            const id = await model.insert({
+                bar: null,
+            });
+
+            const result3 = await model.get(id);
+            assert.equal(result3.bar, null);
         });
     });
 

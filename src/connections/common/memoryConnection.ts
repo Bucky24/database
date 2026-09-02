@@ -107,6 +107,10 @@ export default class MemoryConnection extends Connection {
                     throw new Error(`Failing foreign key constraint on field '${field}: Value '${insertData[field]}' does not exist in foreign table`);
                 }
             }
+
+            if (insertData[field] === undefined) {
+                throw new Error(`Cannot insert value "undefined" into "${field}"`);
+            }
         }
         
         newObj = {
