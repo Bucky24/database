@@ -469,6 +469,7 @@ export class Model<T> {
     }
 
     async insertMany(insertData: NestedObject[]): Promise<number[]> {
+        if (insertData.length === 0) return [];
         const connection = getDefaultConnection();
         
         if (connection === null) {

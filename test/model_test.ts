@@ -1344,6 +1344,15 @@ describe('model', async () => {
                 const item2 = await model.get(ids[1]);
                 assert.deepEqual(item2, { id: ids[1], foo: 'item2', bar: null });
             });
+
+            it('should not fail if zero rows provided', async () => {
+                const ids = await model.insertMany([]);
+
+                assert.equal(ids.length, 0);
+
+                const items = await model.search({});
+                assert.equal(items.length, 0);
+            });
         });
     });
 
