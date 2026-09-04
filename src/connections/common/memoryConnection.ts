@@ -123,6 +123,77 @@ export default class MemoryConnection extends Connection {
         return newId;
     }
 
+    async insertMany(tableName: string, tableFields: Fields, insertData: NestedObject[]): Promise<number[]> {
+        if (!MemoryConnection.memoryData[tableName]) {
+            throw new Error(`Model ${tableName} has not been intialized`);
+        }
+
+        const data = MemoryConnection.memoryData[tableName];
+
+        let newIds = [];
+        
+        for (let i=0;i<insertData.length;i++) {
+            const row = insertData[i];
+            let newObj: NestedObject = {};
+            let newId;
+            for (const tableField in tableFields) {
+                const fieldData = tableFields[tableField];
+                // use field default or fallback to null, the insertData will override
+                newObj[tableField] = fieldData.default || null;
+                if (fieldData.meta?.includes(FIELD_META.AUTO)) {
+                    if (!data.auto[tableField]) {
+                        data.auto[tableField] = 1;
+                    }
+                    newObj[tableField] = data.auto[tableField];
+                    newId = data.auto[tableField];
+                    newIds.push(newId);
+                    data.auto[tableField] += 1;
+                }
+            }
+
+            if (newId === null) {
+                throw new Error(`Row ${i} could not generate id`);
+            }
+
+            for (const field in row) {
+                const fieldData = tableFields[field];
+                if (
+                    fieldData.type === FIELD_TYPE.STRING &&
+                    fieldData.size &&
+                    row[field] !== null &&
+                    row[field].length > fieldData.size
+                ) {
+                    throw new Error(`Field "${field} received data of size ${row[field].length}, but expected data of at most length ${fieldData.size}`);
+                }
+
+                const foreign = fieldData.foreign;
+                if (foreign) {
+                    const allData = await foreign.table.search({});
+                    const allDataForColumn = allData.map((row: any) => {
+                        return row[foreign.field];
+                    });
+
+                    if (!allDataForColumn.includes(row[field])) {
+                        throw new Error(`Failing foreign key constraint on field '${field}: Value '${row[field]}' does not exist in foreign table`);
+                    }
+                }
+
+                if (row[field] === undefined) {
+                    throw new Error(`Cannot insert value "undefined" into "${field}"`);
+                }
+            }
+
+            newObj = {
+                ...newObj,
+                ...row,
+            };
+        
+            data.rows.push(newObj);
+        }
+
+        return newIds;
+    }
+
     async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
         try {
             let matching = [];

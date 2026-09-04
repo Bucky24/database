@@ -526,6 +526,39 @@ export default class PostgresConnection extends Connection {
         return result.rows[0].id;
     }
 
+    async insertMany(tableName: string, tableFields: Fields, insertData: NestedObject[]) {
+        let query = "INSERT INTO \"" + this.getTable(tableName) + "\" (";
+
+        const fieldSet = new Set<string>();
+
+        // first find ALL the fields
+        for (const row of insertData) {
+            Object.keys(row).forEach((key) => {
+                fieldSet.add(key);
+            });
+        }
+
+        const fieldList = Array.from(fieldSet);
+        const valueList: any[] = [];
+
+        const valuesRows: string[] = [];
+        let index = 1;
+        for (const row of insertData) {
+            const valueKeys: string[] = [];
+            for (const key of fieldList) {
+                const value = row[key];
+                valueList.push(value || null);
+                valueKeys.push("$" + (index++));
+            }
+            valuesRows.push("(" + valueKeys.join(", ") + ")");
+        }
+
+        query += fieldList.join(", ") + ") VALUES " + valuesRows.join(',') + " RETURNING id";
+
+        const result = await this._query(query, valueList);
+        return result.rows.map(row => row.id);
+    }
+
     async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number) {
         try {
             let query = "SELECT * FROM \"" + tableName + "\"";

@@ -59,6 +59,10 @@ export class Connection {
         throw new Error("Connection must override insert");
     }
 
+    async insertMany(tableName: string, tableFields: Fields, insertData: NestedObject[]): Promise<number[]> {
+        throw new Error("Connection must override insert");
+    }
+
     async delete(tableName: string, id: number | string) {
         throw new Error("Connection must override delete");
     }

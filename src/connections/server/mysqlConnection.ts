@@ -509,6 +509,48 @@ export default class MysqlConnection extends Connection {
         return result.insertId;
     }
 
+    async insertMany(tableName: string, fieldData: Fields, insertData: NestedObject[]): Promise<number[]> {
+        let query = "INSERT INTO `" + this.getTable(tableName) + "` (";
+
+        const fieldSet = new Set<string>();
+
+        // first find ALL the fields
+        for (const row of insertData) {
+            Object.keys(row).forEach((key) => {
+                fieldSet.add(key);
+            });
+        }
+
+        const fieldList = Array.from(fieldSet);
+        const valueList: any[] = [];
+
+        const valuesRows: string[] = [];
+        for (const row of insertData) {
+            const valueKeys: string[] = [];
+            for (const key of fieldList) {
+                const value = row[key];
+                valueList.push(value || null);
+                valueKeys.push("?");
+            }
+            valuesRows.push("(" + valueKeys.join(", ") + ")");
+        }
+
+        query += fieldList.join(", ") + ") VALUES " + valuesRows.join(',');
+
+        const result = await this._query(query, valueList);
+
+        // I dunno if I trust this but apparently there's not a better way
+        const firstId = result.insertId;
+        const count = result.affectedRows;
+
+        const ids = Array.from(
+        { length: count },
+        (_, i) => firstId + i
+        );
+
+        return ids;
+    }
+
     async search(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject, order?: OrderObj, limit?: number, offset?: number): Promise<any[]> {
         try {
             let query = "SELECT * FROM `" + tableName + "`";

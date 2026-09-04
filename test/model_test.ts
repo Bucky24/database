@@ -1271,6 +1271,80 @@ describe('model', async () => {
             const result3 = await model.get(id);
             assert.equal(result3.bar, null);
         });
+
+        describe('insertMany', async () => {
+            let model: Model<any>;
+
+            beforeEach(async () => {
+                model = Model.create({
+                    table: "table",
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                        bar: {
+                            type: FIELD_TYPE.INT,
+                        },
+                    },
+                });
+                await model.init();
+            });
+
+            it('should insert many rows of data', async () => {
+                const ids = await model.insertMany([
+                    {
+                        foo: 'item1',
+                        bar: 1,
+                    },
+                    {
+                        foo: 'item2',
+                        bar: 2,
+                    },
+                ]);
+
+                assert.equal(ids.length, 2);
+
+                const item1 = await model.get(ids[0]);
+                assert.deepEqual(item1, { id: ids[0], foo: 'item1', bar: 1 });
+                const item2 = await model.get(ids[1]);
+                assert.deepEqual(item2, { id: ids[1], foo: 'item2', bar: 2 });
+            });
+
+            it('should fail the full insert if one row is bad', async () => {
+                await assertThrows(async () => {
+                    await model.insertMany([
+                        {
+                            foo: 'item1',
+                            bar: 1,
+                        },
+                        {
+                            foo: 'item2',
+                            bar: 2,
+                            baz: -1,
+                        },
+                    ]);
+                }, 'No such field \'baz\'');
+            });
+
+            it('should correctly insert null if one row has a field the other does not', async () => {
+                const ids = await model.insertMany([
+                    {
+                        foo: 'item1',
+                        bar: 1,
+                    },
+                    {
+                        foo: 'item2',
+                    },
+                ]);
+
+                assert.equal(ids.length, 2);
+
+                const item1 = await model.get(ids[0]);
+                assert.deepEqual(item1, { id: ids[0], foo: 'item1', bar: 1 });
+                const item2 = await model.get(ids[1]);
+                assert.deepEqual(item2, { id: ids[1], foo: 'item2', bar: null });
+            });
+        });
     });
 
     describe('file specific', async () => {

@@ -420,14 +420,8 @@ export class Model<T> {
         }, {});
         return await connection.update(this.table, id, fields, handledFields);
     }
-    
-    async insert(insertData: NestedObject): Promise<number> {
-        const connection = getDefaultConnection();
-        
-        if (connection === null) {
-            throw new Error('No default connection set');
-        }
 
+    _validateInsertData(insertData: NestedObject) {
         const keys = Object.keys(insertData);
         for (let i=0;i<keys.length;i++) {
             const key = keys[i];
@@ -437,7 +431,7 @@ export class Model<T> {
             }
             const value = insertData[key];
             if (value === null && data.meta.includes(FIELD_META.REQUIRED)) {
-                throw new Error(`Field '${key}' cannot be set to null`);
+                throw new Error(`Row ${i}: Field '${key}' cannot be set to null`);
             }
 
             insertData[key] = this.processForSave(value, key);
@@ -454,8 +448,39 @@ export class Model<T> {
                 throw new Error(`Required field '${key}' not found`);
             }
         }
+    }
+    
+    async insert(insertData: NestedObject): Promise<number> {
+        const connection = getDefaultConnection();
+        
+        if (connection === null) {
+            throw new Error('No default connection set');
+        }
+
+        this._validateInsertData(insertData);
+        const tableFields = Object.keys(this.fields);
 
         return connection.insert(this.table, tableFields.reduce((obj, field) => {
+            return {
+                ...obj,
+                [field]: this.getFieldData(field),
+            };
+        }, {}), insertData);
+    }
+
+    async insertMany(insertData: NestedObject[]): Promise<number[]> {
+        const connection = getDefaultConnection();
+        
+        if (connection === null) {
+            throw new Error('No default connection set');
+        }
+
+        for (const row of insertData) {
+            this._validateInsertData(row);
+        }
+
+        const tableFields = Object.keys(this.fields);
+        return connection.insertMany(this.table, tableFields.reduce((obj, field) => {
             return {
                 ...obj,
                 [field]: this.getFieldData(field),

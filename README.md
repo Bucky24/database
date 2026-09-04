@@ -313,6 +313,27 @@ const new_id = await tableModel.insert({
 });
 ```
 
+### insertMany
+
+The `insertMany` method inserts many new objects into the data store. It is intended for performance improvements for large amounts of data. It returns a list of all inserted ids.
+
+| Param | Type | Description |
+|---|---|---|
+| data | Object[] | A list of objects with keys being the fields and values being the value to insert. Required |
+
+Example:
+
+```
+const new_ids = await tableModel.insertMany([
+    {
+        field1: 5,
+    },
+    {
+        field1: 6,
+    },
+]);
+```
+
 ### update
 
 The update method takes in an id and object, making changes to the object in the data store.
