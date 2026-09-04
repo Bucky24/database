@@ -553,7 +553,7 @@ export default class PostgresConnection extends Connection {
             valuesRows.push("(" + valueKeys.join(", ") + ")");
         }
 
-        query += fieldList.join(", ") + ") VALUES " + valuesRows.join(',') + " RETURNING id";
+        query += fieldList.map(k => `"${k}"`).join(", ") + ") VALUES " + valuesRows.join(',') + " RETURNING id";
 
         const result = await this._query(query, valueList);
         return result.rows.map(row => row.id);
