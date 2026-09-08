@@ -102,6 +102,9 @@ describe('WhereBuilder', async () => {
             await model.insert({ bar: 15 });
             rows = await model.search(WhereBuilder.new().compare("foo", WHERE_COMPARE.LIKE, "foo"));
             assert.equal(rows.length, 3);
+
+            rows = await model.search(WhereBuilder.new().compare("foo", WHERE_COMPARE.LIKE, "FOO"));
+            assert.equal(rows.length, 3);
         });
 
         it('should handle an AND clause', async () => {
