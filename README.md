@@ -532,6 +532,18 @@ It can also be an arithmatic value, which is an object containing the following 
 | TIMES |
 | DIVIDE |
 
+#### WHERE_COMPARE
+
+| Type | Notes |
+| -- | -- |
+| EQ | |
+| NE | |
+| LT | |
+| LTE | |
+| GT | |
+| GTE | |
+| LIKE | Only works on fields of type STRING |
+
 ## MigrationHandler
 
 The `MigrationHandler` provides a way to run one-off data migrations on your database.
