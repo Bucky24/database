@@ -104,6 +104,10 @@ export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObjec
                     throw new Error(`Cannot use LIKE on field ${key} of type ${field.type}`);
                 }
 
+                if (obj[key] === null || obj[key] === undefined) {
+                    return false;
+                }
+
                 return obj[key].includes(value);
             } else {
                 throw new Error(`Unknown WhereBuilder Compare type ${whereClause.getComparison()}`);

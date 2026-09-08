@@ -97,6 +97,11 @@ describe('WhereBuilder', async () => {
             await assertThrows(async () => {
                 await model.search(WhereBuilder.new().compare("bar", WHERE_COMPARE.LIKE, 3));
             }, "Cannot run search against table: Cannot use LIKE on field bar of type type/int", false);
+
+            // handles null or missing vlaue
+            await model.insert({ bar: 15 });
+            rows = await model.search(WhereBuilder.new().compare("foo", WHERE_COMPARE.LIKE, "foo"));
+            assert.equal(rows.length, 3);
         });
 
         it('should handle an AND clause', async () => {
