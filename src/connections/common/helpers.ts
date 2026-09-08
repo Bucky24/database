@@ -108,7 +108,7 @@ export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObjec
                     return false;
                 }
 
-                return obj[key].toLowercase().includes(value.toLowerCase());
+                return obj[key].toLowerCase().includes(value.toLowerCase());
             } else {
                 throw new Error(`Unknown WhereBuilder Compare type ${whereClause.getComparison()}`);
             }

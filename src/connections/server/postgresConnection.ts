@@ -342,7 +342,7 @@ export default class PostgresConnection extends Connection {
                     }
 
                     return {
-                        where: `"${whereClause.getField()}" LIKE $${questionCount+1}`,
+                        where: `"${whereClause.getField()}" ILIKE $${questionCount+1}`,
                         values: [`%${whereClause.getValue()}%`],
                         questionCount: questionCount + 1,
                     };
