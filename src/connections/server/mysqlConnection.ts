@@ -288,7 +288,7 @@ export default class MysqlConnection extends Connection {
         }
     }
 
-    static _generateWhere(whereClause: WhereBuilder | NestedObject): MysqlWhereData {
+    static _generateWhere(whereClause: WhereBuilder | NestedObject, fields: Fields): MysqlWhereData {
         // for some weird reason when we convert to JS, the instanceof is no longer working,
         // so fall back to checking the constructor name
         if (whereClause instanceof WhereBuilder || whereClause.constructor.name === "WhereBuilder") {
@@ -321,6 +321,20 @@ export default class MysqlConnection extends Connection {
                         where: `\`${whereClause.getField()}\` >= ${query}`,
                         values,
                     };
+                } else if (whereClause.getComparison() === WHERE_COMPARE.LIKE) {
+                    const key = whereClause.getField();
+                    const field = fields[key];
+                    if (!field) {
+                        throw new Error(`No such field ${key}`);
+                    }
+                    if (field.type !== FIELD_TYPE.STRING) {
+                        throw new Error(`Cannot use LIKE on field ${key} of type ${field.type}`);
+                    }
+
+                    return {
+                        where: `\`${whereClause.getField()}\` LIKE ?`,
+                        values: [`%${whereClause.getValue()}%`],
+                    };
                 } else {
                     throw new Error(`Unknown WhereBuilder Compare type ${whereClause.getComparison()}`);
                 }
@@ -328,7 +342,7 @@ export default class MysqlConnection extends Connection {
                 const fieldList = [];
                 let values: any[] = [];
                 for (const child of whereClause.getChildren()) {
-                    const { values: childValues, where } = MysqlConnection._generateWhere(child);
+                    const { values: childValues, where } = MysqlConnection._generateWhere(child, fields);
                     fieldList.push(`(${where})`);
                     values = [...values,...childValues];
                 }
@@ -341,7 +355,7 @@ export default class MysqlConnection extends Connection {
                 const fieldList = [];
                 let values: any[] = [];
                 for (const child of whereClause.getChildren()) {
-                    const { values: childValues, where } = MysqlConnection._generateWhere(child);
+                    const { values: childValues, where } = MysqlConnection._generateWhere(child, fields);
                     fieldList.push(`(${where})`);
                     values = [...values,...childValues];
                 }
@@ -351,7 +365,7 @@ export default class MysqlConnection extends Connection {
                     values,
                 };
             } else if (whereClause.getType() === WHERE_TYPE.NESTED) {
-                const { where: childWhere, values: childValues } = this._generateWhere(whereClause.getValue() as WhereBuilder | NestedObject);
+                const { where: childWhere, values: childValues } = this._generateWhere(whereClause.getValue() as WhereBuilder | NestedObject, fields);
                 const query = `\`${whereClause.getField()}\` ${whereClause.getInvert() ? 'not' : ''} in (SELECT ${whereClause.getExternalField()} FROM \`${whereClause.getTable()}\` WHERE ${childWhere})`
                 return {
                     where: query,
@@ -555,7 +569,7 @@ export default class MysqlConnection extends Connection {
         try {
             let query = "SELECT * FROM `" + tableName + "`";
 
-            const { where, values } = MysqlConnection._generateWhere(whereClause);
+            const { where, values } = MysqlConnection._generateWhere(whereClause, fields);
 
             if (where.length > 0) {
                 query += " WHERE " + where;
@@ -604,11 +618,11 @@ export default class MysqlConnection extends Connection {
         }
     }
 
-    async count(tableName: string, whereClause: WhereBuilder | NestedObject) {
+    async count(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject) {
         try {
             let query = "SELECT COUNT(*) as `count` FROM `" + tableName + "`";
 
-            const { where, values } = MysqlConnection._generateWhere(whereClause);
+            const { where, values } = MysqlConnection._generateWhere(whereClause, fields);
 
             if (where.length > 0) {
                 query += " WHERE " + where;

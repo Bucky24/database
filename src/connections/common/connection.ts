@@ -67,7 +67,7 @@ export class Connection {
         throw new Error("Connection must override delete");
     }
 
-    async count(tableName: string, whereClause: WhereBuilder | NestedObject): Promise<number> {
+    async count(tableName: string, tableFields: Fields, whereClause: WhereBuilder | NestedObject): Promise<number> {
         throw new Error('Connection must override count');
     }
 }

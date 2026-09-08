@@ -384,31 +384,31 @@ export class Model<T> {
             }
         }
 
-        const result = await connection.count(this.table, queryData);
+        const result = await connection.count(this.table, this.fields, queryData);
 
         return result;
     }
     
-    async update(id: number | string, fields: NestedObject): Promise<T> {
+    async update(id: number | string, updateData: NestedObject): Promise<T> {
         const connection = getDefaultConnection();
         
         if (connection === null) {
             throw new Error('No default connection set');
         }
         
-        const keys = Object.keys(fields);
+        const keys = Object.keys(updateData);
         for (let i=0;i<keys.length;i++) {
             const key = keys[i];
             const data = this.getFieldData(key);
             if (data === null) {
                 throw new Error(`No such field '${key}'`);
             }
-            const value = fields[key];
+            const value = updateData[key];
             if (value === null && data.meta.includes(FIELD_META.REQUIRED)) {
                 throw new Error(`Field '${key}' cannot be set to null`);
             }
 
-            fields[key] = this.processForSave(value, key);
+            updateData[key] = this.processForSave(value, key);
         }
 
         const tableFields = Object.keys(this.fields);
@@ -418,7 +418,7 @@ export class Model<T> {
                 [field]: this.getFieldData(field),
             };
         }, {});
-        return await connection.update(this.table, id, fields, handledFields);
+        return await connection.update(this.table, id, updateData, handledFields);
     }
 
     _validateInsertData(insertData: NestedObject) {

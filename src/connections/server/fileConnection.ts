@@ -120,7 +120,7 @@ export default class FileConnection extends Connection {
             const data = this._readCacheFile(tableName);
             for (let i=startRow;i<data.data.length;i++) {
                 const obj = data.data[i];
-                const matches = await doesRowMatchClause(whereClause, obj, async (nested: NestedWhere) => {
+                const matches = await doesRowMatchClause(whereClause, obj, fields, async (nested: NestedWhere) => {
                     const results = await this.search(nested.externalTable, fields, nested.where);
                     return results.map((row) => row[nested.externalField] ?? null);
                 });
@@ -352,9 +352,9 @@ export default class FileConnection extends Connection {
         this._writeCacheFile(tableName, data);
     }
 
-    async count(tableName: string, whereClause: WhereBuilder | NestedObject): Promise<number> {
+    async count(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject): Promise<number> {
         try {
-            const rows = await this.search(tableName, {}, whereClause);
+            const rows = await this.search(tableName, fields, whereClause);
             return rows.length;
         } catch (error: unknown) {
             if (error instanceof Error) {

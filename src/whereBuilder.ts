@@ -14,6 +14,7 @@ export enum WHERE_COMPARE {
     LTE='where/lte',
     GT='where/gt',
     GTE='where/gte',
+    LIKE='where/like',
 };
 
 export type NestedWhere = {

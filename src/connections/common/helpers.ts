@@ -1,4 +1,4 @@
-import { NestedObject } from "../../types";
+import { FIELD_TYPE, Fields, NestedObject } from "../../types";
 import { NestedWhere, WHERE_ARITHMATIC, WHERE_COMPARE, WHERE_TYPE, WhereArithmatic, WhereBuilder, WhereBuilderValue } from "../../whereBuilder";
 
 export function compareValues(value1: any, value2: any, negated = false) {
@@ -72,7 +72,7 @@ function extractWhereValue(obj: any, value: WhereBuilderValue): any {
     throw new Error(`Invalid where value ${value}`);
 }
 
-export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObject, obj: any, nestedSearch: (nested: NestedWhere) => Promise<any[]>) {
+export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObject, obj: any, fields: Fields, nestedSearch: (nested: NestedWhere) => Promise<any[]>) {
     // for some weird reason when we convert to JS, the instanceof is no longer working,
     // so fall back to checking the constructor name
     if (whereClause instanceof WhereBuilder || whereClause.constructor.name === "WhereBuilder") {
@@ -95,12 +95,22 @@ export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObjec
                 return obj[key] > value;
             } else if (whereClause.getComparison() === WHERE_COMPARE.GTE) {
                 return obj[key] >= value;
+            } else if (whereClause.getComparison() === WHERE_COMPARE.LIKE) {
+                const field = fields[key];
+                if (!field) {
+                    throw new Error(`No such field ${key}`);
+                }
+                if (field.type !== FIELD_TYPE.STRING) {
+                    throw new Error(`Cannot use LIKE on field ${key} of type ${field.type}`);
+                }
+
+                return obj[key].includes(value);
             } else {
                 throw new Error(`Unknown WhereBuilder Compare type ${whereClause.getComparison()}`);
             }
         } else if (whereClause.getType() === WHERE_TYPE.OR) {
             for (const child of whereClause.getChildren()) {
-                const localResult = await doesRowMatchClause(child, obj, nestedSearch);
+                const localResult = await doesRowMatchClause(child, obj, fields, nestedSearch);
                 if (localResult) {
                     // for OR, any success is fine
                     return true;
@@ -108,7 +118,7 @@ export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObjec
             }
         } else if (whereClause.getType() === WHERE_TYPE.AND) {
             for (const child of whereClause.getChildren()) {
-                const localResult = await doesRowMatchClause(child, obj, nestedSearch);
+                const localResult = await doesRowMatchClause(child, obj, fields, nestedSearch);
                 if (!localResult) {
                     // for AND, any failure fails all
                     return false;

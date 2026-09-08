@@ -1,16 +1,21 @@
 import assert from 'assert';
-import { Connection } from '../src/connections/server';
 import { Model } from '../src/model';
 import { FIELD_META, FIELD_TYPE } from '../src/types';
 import { WHERE_ARITHMATIC, WHERE_COMPARE, WhereBuilder } from '../src/whereBuilder';
 import { forConnections } from './connection_helper';
 import { setLog } from '../src/logger';
+import { assertThrows } from './helpers';
 
 describe('WhereBuilder', async () => {  
     setLog(false);
 
     forConnections(async () => {
-        let model: Model;
+        type TestModel = {
+            id: number;
+            foo?: string;
+            bar?: number;
+        };
+        let model: Model<TestModel>;
 
         beforeEach(async () => {
             model = Model.create({
@@ -81,6 +86,17 @@ describe('WhereBuilder', async () => {
             assert.equal(rows.length, 2);
             assert.equal(rows[0]['bar'], 10);
             assert.equal(rows[1]['bar'], 15);
+        });
+
+        it('should handle like', async () => {
+            let rows = await model.search(WhereBuilder.new().compare("foo", WHERE_COMPARE.LIKE, "foo"));
+            assert.equal(rows.length, 3);
+            rows = await model.search(WhereBuilder.new().compare("foo", WHERE_COMPARE.LIKE, "2"));
+            assert.equal(rows.length, 1);
+
+            await assertThrows(async () => {
+                await model.search(WhereBuilder.new().compare("bar", WHERE_COMPARE.LIKE, 3));
+            }, "Cannot run search against table: Cannot use LIKE on field bar of type type/int", false);
         });
 
         it('should handle an AND clause', async () => {

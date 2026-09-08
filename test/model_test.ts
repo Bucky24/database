@@ -11,23 +11,10 @@ import { FIELD_META, FIELD_TYPE, ORDER } from '../src/types';
 import { WHERE_COMPARE, WhereBuilder } from '../src/whereBuilder';
 import { forConnections } from './connection_helper';
 import { setLog } from '../src/logger';
+import { assertThrows } from './helpers';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const cachePath = path.join(__dirname, 'cache_dir');
-
-const assertThrows = async (fn: Function, message?: string) => {
-    let error: Error | null = null;
-    try {
-        await fn();
-    } catch (e: any) {
-        error = e;
-    }
-    
-    assert(error !== null);
-    if (message && error) {
-        assert.strictEqual(error.message, message);
-    }
-}
 
 describe('model', async () => {  
     const filePath = path.join(cachePath, "table.json");

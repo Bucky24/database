@@ -207,7 +207,7 @@ export default class MemoryConnection extends Connection {
             const data = MemoryConnection.memoryData[tableName];
             for (let i=startRow;i<data.rows.length;i++) {
                 const obj = data.rows[i];
-                const matches = await doesRowMatchClause(whereClause, obj, async (nested: NestedWhere) => {
+                const matches = await doesRowMatchClause(whereClause, obj, fields, async (nested: NestedWhere) => {
                     const rows = await this.search(nested.externalTable, {}, nested.where);
                     return rows.map((row) => {
                         return row[nested.externalField] ?? null;
@@ -272,9 +272,9 @@ export default class MemoryConnection extends Connection {
         }
     }
 
-    async count(tableName: string, whereClause: WhereBuilder | NestedObject): Promise<number> {
+    async count(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject): Promise<number> {
         try {
-            const rows = await this.search(tableName, {}, whereClause);
+            const rows = await this.search(tableName, fields, whereClause);
             return rows.length;
         } catch (error: unknown) {
             if (error instanceof Error) {

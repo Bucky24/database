@@ -282,7 +282,7 @@ export default class PostgresConnection extends Connection {
         }
     }
 
-    static _getWhere(whereClause: WhereBuilder | NestedObject, questionCount = 0): PostgresWhere {
+    static _getWhere(whereClause: WhereBuilder | NestedObject, fields: Fields, questionCount = 0): PostgresWhere {
         // for some weird reason when we convert to JS, the instanceof is no longer working,
         // so fall back to checking the constructor name
         if (whereClause instanceof WhereBuilder || whereClause.constructor.name === "WhereBuilder") {
@@ -331,6 +331,21 @@ export default class PostgresConnection extends Connection {
                         values,
                         questionCount: questionCount + values.length,
                     };
+                } else if (whereClause.getComparison() === WHERE_COMPARE.LIKE) {
+                    const key = whereClause.getField();
+                    const field = fields[key];
+                    if (!field) {
+                        throw new Error(`No such field ${key}`);
+                    }
+                    if (field.type !== FIELD_TYPE.STRING) {
+                        throw new Error(`Cannot use LIKE on field ${key} of type ${field.type}`);
+                    }
+
+                    return {
+                        where: `"${whereClause.getField()}" LIKE $${questionCount+1}`,
+                        values: [`%${whereClause.getValue()}%`],
+                        questionCount: questionCount + 1,
+                    };
                 } else {
                     throw new Error(`Unknown WhereBuilder Compare type ${whereClause.getComparison()}`);
                 }
@@ -338,7 +353,7 @@ export default class PostgresConnection extends Connection {
                 const fieldList = [];
                 let values: any[] = [];
                 for (const child of whereClause.getChildren()) {
-                    const { values: childValues, where } = PostgresConnection._getWhere(child, questionCount);
+                    const { values: childValues, where } = PostgresConnection._getWhere(child, fields, questionCount);
                     fieldList.push(`(${where})`);
                     values = [...values,...childValues];
                     questionCount += childValues.length;
@@ -353,7 +368,7 @@ export default class PostgresConnection extends Connection {
                 const fieldList: string[] = [];
                 let values: any[] = [];
                 for (const child of whereClause.getChildren()) {
-                    const { values: childValues, where } = PostgresConnection._getWhere(child, questionCount);
+                    const { values: childValues, where } = PostgresConnection._getWhere(child, fields, questionCount);
                     fieldList.push(`(${where})`);
                     values = [...values,...childValues];
                     questionCount += childValues.length;
@@ -365,7 +380,7 @@ export default class PostgresConnection extends Connection {
                     questionCount,
                 };
             } else if (whereClause.getType() === WHERE_TYPE.NESTED) {
-                const { where: childWhere, values: childValues, questionCount: childQuestionCount } = this._getWhere(whereClause.getValue() as WhereBuilder | NestedObject, questionCount);
+                const { where: childWhere, values: childValues, questionCount: childQuestionCount } = this._getWhere(whereClause.getValue() as WhereBuilder | NestedObject, fields, questionCount);
                 const query = `\"${whereClause.getField()}\" ${whereClause.getInvert() ? 'not' : ''} in (SELECT \"${whereClause.getExternalField()}\" FROM \"${whereClause.getTable()}\" WHERE ${childWhere})`
                 return {
                     where: query,
@@ -563,7 +578,7 @@ export default class PostgresConnection extends Connection {
         try {
             let query = "SELECT * FROM \"" + tableName + "\"";
 
-            let { where, values, questionCount } = PostgresConnection._getWhere(whereClause);
+            let { where, values, questionCount } = PostgresConnection._getWhere(whereClause, fields);
 
             if (where.length > 0) {
                 query += " WHERE " + where;
@@ -613,11 +628,11 @@ export default class PostgresConnection extends Connection {
         }
     }
 
-    async count(tableName: string, whereClause: WhereBuilder | NestedObject) {
+    async count(tableName: string, fields: Fields, whereClause: WhereBuilder | NestedObject) {
         try {
             let query = "SELECT COUNT(*) as \"count\" FROM \"" + tableName + "\"";
 
-            let { where, values } = PostgresConnection._getWhere(whereClause);
+            let { where, values } = PostgresConnection._getWhere(whereClause, fields);
 
             if (where.length > 0) {
                 query += " WHERE " + where;
