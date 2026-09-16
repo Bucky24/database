@@ -75,9 +75,14 @@ export default class MemoryConnection extends Connection {
                 if (!data.auto[tableField]) {
                     data.auto[tableField] = 1;
                 }
-                newObj[tableField] = data.auto[tableField];
-                newId = data.auto[tableField];
-                data.auto[tableField] += 1;
+                if (insertData[tableField]) {
+                    newId = insertData[tableField];
+                    data.auto[tableField] = Math.max(newId + 1, data.auto[tableField]);
+                } else {
+                    newObj[tableField] = data.auto[tableField];
+                    newId = data.auto[tableField];
+                    data.auto[tableField] += 1;
+                }
             }
         }
 

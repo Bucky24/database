@@ -8,7 +8,7 @@ export const assertThrows = async (fn: Function, message?: string, strict: boole
         error = e;
     }
     
-    assert(error !== null);
+    assert(error !== null, 'Expected an error but received none');
     if (message && error) {
         if (strict) {
             assert.strictEqual(error.message, message);

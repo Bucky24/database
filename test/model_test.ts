@@ -337,6 +337,50 @@ describe('model', async () => {
                     foo: 'bar',
                 });
             });
+
+            it('should prevent inserting an auto field if setting is not set', async () => {
+                const model = Model.create({
+                    table: "table",
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                    },
+                });
+                await model.init();
+                await assertThrows(async () => {
+                    await model.insert({
+                        id: 1,
+                        foo: 'bar',
+                    });
+                }, 'Row 0 contains an auto field ("id"). You must set \'allowAutoInsert\' on the InsertSettings in order to set this field.');
+            });
+
+            it('should allow setting an auto field if setting is set', async () => {
+                const model = Model.create({
+                    table: "table",
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                    },
+                });
+                await model.init();
+                await model.insert({
+                    id: 1,
+                    foo: 'bar',
+                }, { allowAutoInsert: true });
+
+                // insert another row to make sure the auto incremented correctly
+                await model.insert({
+                    foo: 'baz',
+                });
+
+                const rows = await model.search({});
+                assert(rows.length === 2);
+                assert(rows[0].id === 1);
+                assert(rows[1].id === 2);
+            });
         });
         
         describe('get', () => {
@@ -1339,6 +1383,187 @@ describe('model', async () => {
 
                 const items = await model.search({});
                 assert.equal(items.length, 0);
+            });
+        });
+
+        describe('foreign key changes', async () => {
+            it('should correctly update a foreign key if all the ids match', async () => {
+                const table1 = Model.create({
+                    table: 'table1',
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                    },
+                });
+                await table1.init();
+                await table1.insert({
+                    id: 1,
+                    foo: 'foo1',
+                }, { allowAutoInsert: true });
+
+                const table2 = Model.create({
+                    table: 'table2',
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                    },
+                });
+                await table2.init();
+                await table2.insert({
+                    id: 1,
+                    foo: 'foo2',
+                }, { allowAutoInsert: true });
+
+                let table3 = Model.create({
+                    table: 'table3',
+                    fields: {
+                        foreign: {
+                            type: FIELD_TYPE.INT,
+                            foreign: {
+                                table: table1,
+                                field: 'id',
+                            },
+                        },
+                    },
+                });
+                await table3.init();
+
+                await table3.insert({
+                    foreign: 1,
+                });
+
+                table3 = Model.create({
+                    table: 'table3',
+                    fields: {
+                        foreign: {
+                            type: FIELD_TYPE.INT,
+                            foreign: {
+                                table: table2,
+                                field: 'id',
+                            },
+                        },
+                    },
+                });
+                await table3.init();
+
+                const rows = await table3.search({});
+                assert(rows[0].foreign === 1);
+            });
+
+            if (connectionType !== 'memory') {
+                // memory connection never persists so it does not care about this
+                it('should not update a foreign key if the ids on the new table do not match', async () => {
+                    const table1 = Model.create({
+                        table: 'table1',
+                        fields: {
+                            foo: {
+                                type: FIELD_TYPE.STRING,
+                            },
+                        },
+                    });
+                    await table1.init();
+                    await table1.insert({
+                        id: 1,
+                        foo: 'foo1',
+                    }, { allowAutoInsert: true });
+
+                    const table2 = Model.create({
+                        table: 'table2',
+                        fields: {
+                            foo: {
+                                type: FIELD_TYPE.STRING,
+                            },
+                        },
+                    });
+                    await table2.init();
+                    await table2.insert({
+                        id: 2,
+                        foo: 'foo2',
+                    }, { allowAutoInsert: true });
+
+                    let table3 = Model.create({
+                        table: 'table3',
+                        fields: {
+                            foreign: {
+                                type: FIELD_TYPE.INT,
+                                foreign: {
+                                    table: table1,
+                                    field: 'id',
+                                },
+                            },
+                        },
+                    });
+                    await table3.init();
+
+                    await table3.insert({
+                        foreign: 1,
+                    });
+
+                    table3 = Model.create({
+                        table: 'table3',
+                        fields: {
+                            foreign: {
+                                type: FIELD_TYPE.INT,
+                                foreign: {
+                                    table: table2,
+                                    field: 'id',
+                                },
+                            },
+                        },
+                    });
+                    await assertThrows(async () => {
+                        await table3.init();
+                    }, 'Cannot update foreign key for table3:foreign - some values do not exist in the new foreign table');
+                });
+            }
+
+            it('should add a foreign key to existing table', async () => {
+                const table1 = Model.create({
+                    table: 'table1',
+                    fields: {
+                        foo: {
+                            type: FIELD_TYPE.STRING,
+                        },
+                    },
+                });
+                await table1.init();
+                await table1.insert({
+                    id: 1,
+                    foo: 'foo1',
+                }, { allowAutoInsert: true });
+
+                let table3 = Model.create({
+                    table: 'table3',
+                    fields: {
+                        foreign: {
+                            type: FIELD_TYPE.INT,
+                        },
+                    },
+                });
+                await table3.init();
+
+                await table3.insert({
+                    foreign: 1,
+                });
+
+                table3 = Model.create({
+                    table: 'table3',
+                    fields: {
+                        foreign: {
+                            type: FIELD_TYPE.INT,
+                            foreign: {
+                                table: table1,
+                                field: 'id',
+                            },
+                        },
+                    },
+                });
+                await table3.init();
+
+                const rows = await table3.search({});
+                assert(rows[0].foreign === 1);
             });
         });
     });

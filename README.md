@@ -423,6 +423,17 @@ To create these methods, the `createCrudApis` method can be called, with the fol
 |---|---|---|
 | middleware | Function | Function[] | A singular or array of functions confirming to Express Middleware |
 
+### Types
+
+#### InsertSettings
+
+Contains various settings to modify how insert works.
+
+| Key | Type | Description |
+| -- | -- |
+| allowAutoInsert | boolean | If set, permits AUTO fields to be inserted directly |
+
+
 ## WhereBuilder
 
 The `WhereBuilder` is a flexible way to define more complex queries. You can use its interface to create complex `where` clauses that aren't possible with the normal `search` functions.

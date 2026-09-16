@@ -26,6 +26,13 @@ export interface PostgresResult {
     rows: any[];
 }
 
+interface PostgresForeignKeyData {
+    field: string;
+    foreignTable: string;
+    foreignField: string;
+    id: string;
+}
+
 export default class PostgresConnection extends Connection {
     private connectionData: PostgresConnectionObject | PostgresConnectionUrl;
 
@@ -459,6 +466,28 @@ export default class PostgresConnection extends Connection {
             const dbFields = oldFields.rows.map((field) => {
                 return field.column_name;
             });
+
+            const informationSchemas = await this._query(`SELECT      
+    kcu.constraint_name as id,
+    kcu.column_name AS field,
+    ccu.table_name AS "foreignTable",
+    ccu.column_name AS "foreignField"
+FROM information_schema.table_constraints AS tc 
+JOIN information_schema.key_column_usage AS kcu
+    ON tc.constraint_name = kcu.constraint_name
+    AND tc.table_schema = kcu.table_schema
+JOIN information_schema.constraint_column_usage AS ccu
+    ON ccu.constraint_name = tc.constraint_name
+WHERE tc.constraint_type = 'FOREIGN KEY' 
+  AND tc.table_name = '${this.getTable(tableName)}';`);
+
+            const foreignKeys: Record<string, PostgresForeignKeyData> = informationSchemas.rows.reduce((obj: Record<string, PostgresForeignKeyData>, i: PostgresForeignKeyData) => {
+                return {
+                    ...obj,
+                    [i.field]: i,
+                };
+            }, {});
+
             const localFields = Object.keys(fields);
 
             const missingInDb = [];
@@ -491,6 +520,59 @@ export default class PostgresConnection extends Connection {
                     const constraintId = `fk_${rowWithForeign.foreign.field}_${foreignTable}`;
                     const foreignQuery = `FOREIGN KEY ("${rowWithForeign.foreign.field}") REFERENCES "${foreignTable}" ("${rowWithForeign.foreign.field}")`;
                     const fullQuery = `ALTER TABLE "${this.getTable(tableName)}" ADD CONSTRAINT ${constraintId} ${foreignQuery}`;
+                    await this._query(fullQuery);
+                }
+            }
+
+            // foreign key changes for existing fields
+            for (const local of localFields) {
+                // this is handled in field creation, so we don't handle foreign here
+                if (missingInDb.includes(local)) continue;
+                const oldForeignData = foreignKeys[local];
+
+                const data = fields[local];
+
+                const lp = `${this.getTable(tableName)}:${local}`;
+                const newForeignData = data.foreign;
+
+                if (oldForeignData && newForeignData) {
+                    if (
+                        this.getTable(newForeignData.table.getTable()) !== oldForeignData.foreignTable ||
+                        newForeignData.field !== oldForeignData.foreignField
+                    ) {
+                        
+                        this.log(`${lp}: Detected changed foreign key. Attempting reconcilation`);
+
+                        const allOldKey = await this._query(`SELECT DISTINCT "${local}" FROM "${this.getTable(tableName)}"`);
+                        const allOldValues = allOldKey.rows.map((row: any) => row[local]);
+                        this.log(`${lp}: Found ${allOldValues.length} distinct values on table`);
+
+                        const allNewKey = await this._query(`SELECT DISTINCT "${newForeignData.field}" FROM "${this.getTable(newForeignData.table.getTable())}"`);
+                        const allNewValues = allNewKey.rows.map((row: any) => row[newForeignData.field]);
+                        this.log(`${lp}: Found ${allNewValues.length} distinct values on new foreign table "${newForeignData.table.getTable()}"`);
+
+                        const difference = allOldValues.filter((item: any) => !allNewValues.includes(item));
+
+                        if (difference.length > 0) {
+                            this.log(`${lp}: There are ${difference.length} values that do not exist in the new foreign table: ${difference}`);
+                            throw new Error(`Cannot update foreign key for ${lp} - some values do not exist in the new foreign table`);
+                        }
+
+                        this.log(`${lp}: All expected values exist in the new foreign table, we can proceed.`);
+
+                        const constraintId = `fk_${newForeignData.field}_${this.getTable(newForeignData.table.getTable())}`;
+                        const foreignQuery = `FOREIGN KEY ("${newForeignData.field}") REFERENCES "${this.getTable(newForeignData.table.getTable())}" ("${newForeignData.field}")`;
+                        const newConstraint = `"${constraintId}" ${foreignQuery}`;
+                        const query = `ALTER TABLE "${this.getTable(tableName)}" DROP CONSTRAINT "${oldForeignData.id}", ADD CONSTRAINT ${newConstraint};`;
+
+                        await this._query(query);
+                        this.log(`${lp}: Foreign key sucessfully updated`);
+                    }
+                } else if (!oldForeignData && newForeignData) {
+                    const constraintId = `fk_${newForeignData.field}_${this.getTable(newForeignData.table.getTable())}`;
+                    const foreignQuery = `FOREIGN KEY ("${newForeignData.field}") REFERENCES "${this.getTable(newForeignData.table.getTable())}" ("${newForeignData.field}")`;
+                    const newConstraint = `"${constraintId}" ${foreignQuery}`;
+                    const fullQuery = `ALTER TABLE "${this.getTable(tableName)}" ADD CONSTRAINT ${newConstraint}`;
                     await this._query(fullQuery);
                 }
             }
@@ -535,9 +617,26 @@ export default class PostgresConnection extends Connection {
             valueKeys.push("$" + (index + 1));
         });
 
-        query += fieldList.join(", ") + ") VALUES(" + valueKeys.join(", ") + ") RETURNING id";
+        let overrideValueString = '';
+        let overrideValueKey = null;
+        // we assume the model has already done the job of verifying the user
+        // actually wants this to happen.
+        for (const key in insertData) {
+            const fieldData = tableFields[key];
+            if (fieldData.meta?.includes(FIELD_META.AUTO)) {
+                overrideValueString = 'OVERRIDING SYSTEM VALUE';
+                overrideValueKey = key;
+            }
+        }
+
+        query += fieldList.join(", ") + ") " + overrideValueString + " VALUES(" + valueKeys.join(", ") + ") RETURNING id";
 
         const result = await this._query(query, valueList);
+
+        // if we did an override then we need to reset the auto key
+        if (overrideValueKey) {
+            await this._query(`SELECT setval(pg_get_serial_sequence('${this.getTable(tableName)}', '${overrideValueKey}'), COALESCE(MAX(${overrideValueKey}), 1)) FROM "${this.getTable(tableName)}";`);
+        }
         return result.rows[0].id;
     }
 

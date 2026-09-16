@@ -23,6 +23,13 @@ interface MysqlWhereData {
     values: any[];
 }
 
+interface MysqlForeignKeyData {
+    field: string;
+    foreignTable: string;
+    foreignField: string;
+    id: string;
+}
+
 export default class MysqlConnection extends Connection {
     private initialConnectionData: MysqlConnectionObject | MysqlConnectionUrl;
     private connectionData: MysqlConnectionObject | null;
@@ -443,6 +450,23 @@ export default class MysqlConnection extends Connection {
             const dbFields = oldFields.map((field: any) => {
                 return field.Field;
             });
+
+            const informationSchemas = await this._query(`SELECT CONSTRAINT_NAME, TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_NAME = '${this.getTable(tableName)}'`);
+
+            const foreignKeys: Record<string, MysqlForeignKeyData> = informationSchemas.filter((i: any) => !!i.REFERENCED_TABLE_NAME).map((i: any) => {
+                return {
+                    field: i.COLUMN_NAME,
+                    foreignTable: i.REFERENCED_TABLE_NAME,
+                    foreignField: i.REFERENCED_COLUMN_NAME,
+                    id: i.CONSTRAINT_NAME,
+                };
+            }).reduce((obj: Record<string, MysqlForeignKeyData>, i: MysqlForeignKeyData) => {
+                return {
+                    ...obj,
+                    [i.field]: i,
+                };
+            }, {});
+
             const localFields = Object.keys(fields);
             const missingInDb = [];
             for (const local of localFields) {
@@ -471,6 +495,62 @@ export default class MysqlConnection extends Connection {
 
                 for (const rowWithForeign of rowsWithForeign) {
                     const foreignQuery = this._getForeignConstraintString(rowWithForeign);
+                    const fullQuery = `ALTER TABLE \`${this.getTable(tableName)}\` ADD CONSTRAINT ${foreignQuery}`;
+                    await this._query(fullQuery);
+                }
+            }
+
+            // foreign key changes for existing fields
+            for (const local of localFields) {
+                // this is handled in field creation, so we don't handle foreign here
+                if (missingInDb.includes(local)) continue;
+                const oldForeignData = foreignKeys[local];
+
+                const data = fields[local];
+
+                const lp = `${this.getTable(tableName)}:${local}`;
+                const newForeignData = data.foreign;
+                if (oldForeignData && newForeignData) {
+                    if (
+                        this.getTable(newForeignData.table.getTable()) !== oldForeignData.foreignTable ||
+                        newForeignData.field !== oldForeignData.foreignField
+                    ) {
+                        this.log(`${lp}: Detected changed foreign key. Attempting reconcilation`);
+
+                        const allOldKey = await this._query(`SELECT DISTINCT \`${local}\` FROM \`${this.getTable(tableName)}\``);
+                        const allOldValues = allOldKey.map((row: any) => row[local]);
+                        this.log(`${lp}: Found ${allOldValues.length} distinct values on table`);
+
+                        const allNewKey = await this._query(`SELECT DISTINCT \`${newForeignData.field}\` FROM \`${this.getTable(newForeignData.table.getTable())}\``);
+                        const allNewValues = allNewKey.map((row: any) => row[newForeignData.field]);
+                        this.log(`${lp}: Found ${allNewValues.length} distinct values on new foreign table "${newForeignData.table.getTable()}"`);
+
+                        const difference = allOldValues.filter((item: any) => !allNewValues.includes(item));
+
+                        if (difference.length > 0) {
+                            this.log(`${lp}: There are ${difference.length} values that do not exist in the new foreign table: ${difference}`);
+                            throw new Error(`Cannot update foreign key for ${lp} - some values do not exist in the new foreign table`);
+                        }
+
+                        this.log(`${lp}: All expected values exist in the new foreign table, we can proceed.`);
+
+                        const newConstraint = this._getForeignConstraintString({
+                            ...data,
+                            foreign: newForeignData,
+                            localField: local,
+                        });
+                        const query = `ALTER TABLE \`${this.getTable(tableName)}\` DROP FOREIGN KEY \`${oldForeignData.id}\`, ADD CONSTRAINT ${newConstraint};`;
+
+                        await this._query(query);
+                        this.log(`${lp}: Foreign key sucessfully updated`);
+                    }
+                } else if (!oldForeignData && newForeignData) {
+                    this.log(`${lp}: Add new foreign key`);
+                    const foreignQuery = this._getForeignConstraintString({
+                        ...data,
+                        localField: local,
+                        foreign: newForeignData,
+                    });
                     const fullQuery = `ALTER TABLE \`${this.getTable(tableName)}\` ADD CONSTRAINT ${foreignQuery}`;
                     await this._query(fullQuery);
                 }

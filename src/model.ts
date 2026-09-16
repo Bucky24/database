@@ -42,12 +42,16 @@ interface ModelSettings {
 
 interface FieldWithId extends Field {
     id: string;
-};
+}
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => void;
 
 interface RouteOptions {
     middleware?: Middleware | Middleware[];
+}
+
+interface InsertSettings {
+    allowAutoInsert?: boolean,
 }
 
 export class Model<T> {
@@ -421,7 +425,7 @@ export class Model<T> {
         return await connection.update(this.table, id, updateData, handledFields);
     }
 
-    _validateInsertData(insertData: NestedObject) {
+    _validateInsertData(insertData: NestedObject, settings?: InsertSettings) {
         const keys = Object.keys(insertData);
         for (let i=0;i<keys.length;i++) {
             const key = keys[i];
@@ -432,6 +436,10 @@ export class Model<T> {
             const value = insertData[key];
             if (value === null && data.meta.includes(FIELD_META.REQUIRED)) {
                 throw new Error(`Row ${i}: Field '${key}' cannot be set to null`);
+            }
+
+            if (data.meta.includes(FIELD_META.AUTO) && !settings?.allowAutoInsert) {
+                throw new Error(`Row ${i} contains an auto field ("${key}"). You must set 'allowAutoInsert' on the InsertSettings in order to set this field.`)
             }
 
             insertData[key] = this.processForSave(value, key);
@@ -450,14 +458,14 @@ export class Model<T> {
         }
     }
     
-    async insert(insertData: NestedObject): Promise<number> {
+    async insert(insertData: NestedObject, settings?: InsertSettings): Promise<number> {
         const connection = getDefaultConnection();
         
         if (connection === null) {
             throw new Error('No default connection set');
         }
 
-        this._validateInsertData(insertData);
+        this._validateInsertData(insertData, settings);
         const tableFields = Object.keys(this.fields);
 
         return connection.insert(this.table, tableFields.reduce((obj, field) => {
@@ -468,7 +476,7 @@ export class Model<T> {
         }, {}), insertData);
     }
 
-    async insertMany(insertData: NestedObject[]): Promise<number[]> {
+    async insertMany(insertData: NestedObject[], settings?: InsertSettings): Promise<number[]> {
         if (insertData.length === 0) return [];
         const connection = getDefaultConnection();
         
@@ -477,7 +485,7 @@ export class Model<T> {
         }
 
         for (const row of insertData) {
-            this._validateInsertData(row);
+            this._validateInsertData(row, settings);
         }
 
         const tableFields = Object.keys(this.fields);

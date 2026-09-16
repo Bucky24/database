@@ -6,7 +6,13 @@ import { Field, FIELD_META, FIELD_TYPE, Fields, IndexSettings, NestedObject, ORD
 import { doesRowMatchClause } from '../common/helpers';
 import { difference } from '../../utils';
 
-type SavableField = Omit<Field, 'foreign'>;
+type FieldWithoutForeign = Omit<Field, 'foreign'>;
+type SavableField = FieldWithoutForeign & {
+    foreignInfo?: {
+        table: string;
+        field: string;
+    }
+};
 
 type FileTableData = {
     data: NestedObject[];
@@ -48,7 +54,7 @@ export default class FileConnection extends Connection {
         const cacheFilePath = this._getCacheFilePath(tableName);
         if (!fs.existsSync(cacheFilePath)) {
             this._writeCacheFile(tableName, {
-                fields,
+                fields: this._getSavableFields(fields),
                 auto: {},
                 data: [],
             });
@@ -78,6 +84,46 @@ export default class FileConnection extends Connection {
                     }
                 }
             }
+
+            // now handle foreign key changes
+            for (const newFieldName in fields) {
+                const newFieldData = fields[newFieldName];
+
+                const lp = `${this.getTable(tableName)}:${newFieldName}`;
+                if (oldFields[newFieldName]) {
+                    const oldField = oldFields[newFieldName];
+                    const oldForeign = oldField.foreignInfo;
+                    const newForeign = newFieldData.foreign;
+                    if (oldForeign && newForeign) {
+                        if (oldForeign.table !== newForeign.table.getTable() || oldForeign.field !== newForeign.field) {
+                            this.log(`${lp}: Detected changed foreign key. Attempting reconcilation`);
+
+                            // we have to get the data raw, since we have no way to access this table otherwise
+                            const oldData = this._readCacheFile(this.getTable(tableName));
+                            const allOldKey = oldData.data;
+                            const allOldValues = allOldKey.map((row: any) => row[newFieldName]);
+                            this.log(`${lp}: Found ${allOldValues.length} distinct values on table`);
+
+                            const newData = this._readCacheFile(this.getTable(newForeign.table.getTable()));
+                            const allNewKey = newData.data;
+                            const allNewValues = allNewKey.map((row: any) => row[newForeign.field]);
+                            this.log(`${lp}: Found ${allNewValues.length} distinct values on new foreign table "${newForeign.table.getTable()}"`);
+
+                            const difference = allOldValues.filter((item: any) => !allNewValues.includes(item));
+
+                            if (difference.length > 0) {
+                                this.log(`${lp}: There are ${difference.length} values that do not exist in the new foreign table: ${difference}`);
+                                throw new Error(`Cannot update foreign key for ${lp} - some values do not exist in the new foreign table`);
+                            }
+
+                            this.log(`${lp}: All expected values exist in the new foreign table, we can proceed.`);
+                            // nothing else to do in this case
+                        }
+                    } else if (!oldForeign && newForeign) {
+                        this.log(`${lp}: Add new foreign key`);
+                    }
+                }
+            }
         }
 
         tableData.fields = this._getSavableFields(fields);
@@ -91,6 +137,10 @@ export default class FileConnection extends Connection {
             const fieldData = fields[field];
             processedField[field] = {
                 ...fieldData,
+                foreignInfo: fieldData.foreign ? {
+                    table: fieldData.foreign.table.getTable(),
+                    field: fieldData.foreign.field,
+                } : undefined,
                 foreign: undefined,
             } as SavableField;
         }
@@ -223,9 +273,14 @@ export default class FileConnection extends Connection {
                 if (!data.auto[tableField]) {
                     data.auto[tableField] = 1;
                 }
-                newObj[tableField] = data.auto[tableField];
-                newId = data.auto[tableField];
-                data.auto[tableField] += 1;
+                if (insertData[tableField]) {
+                    newId = insertData[tableField];
+                    data.auto[tableField] = Math.max(newId + 1, data.auto[tableField]);
+                } else {
+                    newObj[tableField] = data.auto[tableField];
+                    newId = data.auto[tableField];
+                    data.auto[tableField] += 1;
+                }
             }
         }
 
