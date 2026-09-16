@@ -304,12 +304,15 @@ The insert method inserts a new object into the data store, returning the newly 
 | Param | Type | Description |
 |---|---|---|
 | data | Object | An object with keys being the fields and values being the value to insert. Required |
+| settings | InsertSettings | An optional object with settings |
 
 Example:
 
 ```
 const new_id = await tableModel.insert({
     field1: 5,
+}, {
+    allowAutoInsert: false, // not needed as a rule, used as example
 });
 ```
 
@@ -320,6 +323,7 @@ The `insertMany` method inserts many new objects into the data store. It is inte
 | Param | Type | Description |
 |---|---|---|
 | data | Object[] | A list of objects with keys being the fields and values being the value to insert. Required |
+| settings | InsertSettings | An optional object with settings |
 
 Example:
 
@@ -331,7 +335,9 @@ const new_ids = await tableModel.insertMany([
     {
         field1: 6,
     },
-]);
+], {
+    allowAutoInsert: false, // not needed as a rule, used as example
+});
 ```
 
 ### update
