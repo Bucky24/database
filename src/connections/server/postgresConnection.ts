@@ -399,10 +399,10 @@ export default class PostgresConnection extends Connection {
                 whereClause.getValue().forEach((value: any) => {
                     preparedValues.push(PostgresConnection._makeSafeValue(value));
                 });
-                const query = `"${whereClause.getField()}" ${whereClause.getInvert() ? `!= ALL(${questionCount + 1})` : `= ANY($${questionCount + 1})`}`;
+                const query = `"${whereClause.getField()}" ${whereClause.getInvert() ? `!= ALL($${questionCount + 1})` : `= ANY($${questionCount + 1})`}`;
                 return {
                     where: query,
-                    values: [preparedValues.join(", ")],
+                    values: [preparedValues],
                     questionCount: questionCount + 1,
                 }
             } else {
