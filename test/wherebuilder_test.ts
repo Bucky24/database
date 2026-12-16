@@ -437,5 +437,29 @@ describe('WhereBuilder', async () => {
                 assert.equal(result.length, 1);
             });
         });
+
+        describe('in', () => {
+            it('should only return rows that match the in values', async () => {
+                const result = await model.search(WhereBuilder.new().in(
+                    'bar',
+                    [5, 10],
+                ));
+                
+                assert.equal(result.length, 2);
+                assert.equal(result[0].id, 1);
+                assert.equal(result[1].id, 2);
+            });
+
+            it('should handle invert correctly', async () => {
+                const result = await model.search(WhereBuilder.new().in(
+                    'bar',
+                    [5, 10],
+                    true,
+                ));
+                
+                assert.equal(result.length, 1);
+                assert.equal(result[0].id, 3);
+            });
+        });
     });
 });

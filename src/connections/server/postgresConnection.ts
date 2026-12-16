@@ -93,8 +93,8 @@ export default class PostgresConnection extends Connection {
         }
     }
 
-    static _getValueForType(type: FIELD_TYPE, value: any) {
-        if (type === FIELD_TYPE.STRING) {
+    static _makeSafeValue(value: any) {
+        if (typeof value === "string") {
             return `"${value}"`;
         }
 
@@ -394,6 +394,17 @@ export default class PostgresConnection extends Connection {
                     values: childValues,
                     questionCount: childQuestionCount
                 };
+            } else if (whereClause.getType() === WHERE_TYPE.IN) {
+                const preparedValues: any[] = [];
+                whereClause.getValue().forEach((value: any) => {
+                    preparedValues.push(PostgresConnection._makeSafeValue(value));
+                });
+                const query = `"${whereClause.getField()}" ${whereClause.getInvert() ? `!= ALL(${questionCount + 1})` : `= ANY($${questionCount + 1})`}`;
+                return {
+                    where: query,
+                    values: [preparedValues.join(", ")],
+                    questionCount: questionCount + 1,
+                }
             } else {
                 throw new Error(`Unknown WhereBuilder type ${whereClause.getType()}`);
             }

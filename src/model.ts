@@ -226,14 +226,6 @@ export class Model<T> {
         }
     }
 
-    static _getValueForType(type: FIELD_TYPE, value: any) {
-        if (type === FIELD_TYPE.STRING) {
-            return `"${value}"`;
-        }
-
-        return value;
-    }
-
     _getFieldsWithMeta(meta: FIELD_META) {
         return this.fieldList.filter((field) => {
             if (!field.meta) {

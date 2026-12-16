@@ -5,6 +5,7 @@ export enum WHERE_TYPE {
     OR='where/or',
     COMPARE='where/compare',
     NESTED='where/nested',
+    IN='where/in',
 };
 
 export enum WHERE_COMPARE {
@@ -44,25 +45,38 @@ export type WhereBuilderValue = WhereArithmaticValue | WhereBuilder | NestedObje
 
 type BuilderFunction = (builder: WhereBuilder) => void;
 
+export type CompareOperation = {
+    comparison: WHERE_COMPARE,
+    field: string,
+    value: any,
+    invert?: boolean,
+};
+
+export type ExternalCompareOperation = {
+    field: string,
+    value: any,
+    externalField: string,
+    table: string,
+    invert?: boolean,
+}
+
+export type InComparison = {
+    field: string,
+    value: any[],
+    invert?: boolean,
+};
+
+export type WhereOperation = CompareOperation | ExternalCompareOperation | InComparison;
+
 export class WhereBuilder {
     private type: WHERE_TYPE;
     private children: WhereBuilder[];
-    private comparison: WHERE_COMPARE | null;
-    private field: string | null;
-    private externalField: string | null;
-    private value: WhereBuilderValue;
-    private table: string | null;
-    private invert: boolean | undefined;
+    private operation: WhereOperation | null;
 
     constructor(type = WHERE_TYPE.AND) {
         this.type = type;
         this.children = [];
-        this.comparison = null;
-        this.field = null;
-        this.externalField = null;
-        this.value = null;
-        this.table = null;
-        this.invert = undefined;
+        this.operation = null;
     }
 
     static new(): WhereBuilder {
@@ -85,9 +99,24 @@ export class WhereBuilder {
 
     compare(field: string, compare: WHERE_COMPARE, value: WhereArithmaticValue) {
         const child = new WhereBuilder(WHERE_TYPE.COMPARE);
-        child.comparison = compare;
-        child.field = field;
-        child.value = value;
+        child.operation = {
+            comparison: compare,
+            field,
+            value,
+        };
+
+        this.children.push(child);
+
+        return this;
+    }
+
+    in<T>(field: string, list: T[], invert?: boolean) {
+        const child = new WhereBuilder(WHERE_TYPE.IN);
+        child.operation = {
+            field: field,
+            value: list,
+            invert,
+        };
 
         this.children.push(child);
 
@@ -96,11 +125,13 @@ export class WhereBuilder {
 
     nested(data: NestedWhere): WhereBuilder {
         const child = new WhereBuilder(WHERE_TYPE.NESTED);
-        child.table = data.externalTable;
-        child.field = data.localField;
-        child.externalField = data.externalField;
-        child.value = data.where;
-        child.invert = data.invert;
+        child.operation = {
+            table: data.externalTable,
+            field: data.localField,
+            externalField: data.externalField,
+            value: data.where,
+            invert: data.invert,
+        };
 
         this.children.push(child);
 
@@ -112,9 +143,9 @@ export class WhereBuilder {
         let fields: string[] = [];
 
         // nested will not send its child fields, since they will be on a different table
-        if (this.type === WHERE_TYPE.COMPARE || this.type === WHERE_TYPE.NESTED) {
-            if (this.field) {
-                fields.push(this.field);
+        if (this.type === WHERE_TYPE.COMPARE || this.type === WHERE_TYPE.NESTED || this.type === WHERE_TYPE.IN) {
+            if (this.operation?.field) {
+                fields.push(this.operation.field);
             }
         } else if (this.type === WHERE_TYPE.OR || this.type === WHERE_TYPE.AND) {
             for (const child of this.children) {
@@ -131,24 +162,34 @@ export class WhereBuilder {
         return this.type;
     }
 
-    getField(): string | null {
-        return this.field;
+    getOperation(): WhereOperation | null {
+        return this.operation;
     }
 
-    getTable(): string | null {
-        return this.table;
+    getField(): string | undefined {
+        return this.getOperation()?.field;
     }
 
-    getExternalField(): string | null {
-        return this.externalField;
+    getTable(): string | undefined {
+        const operation = this.getOperation();
+        if (!operation || !("table" in operation)) return undefined;
+        return operation.table;
+    }
+
+    getExternalField(): string | undefined {
+        const operation = this.getOperation();
+        if (!operation || !("externalField" in operation)) return undefined;
+        return operation.externalField;
     }
 
     getValue(): any {
-        return this.value;
+        return this.getOperation()?.value;
     }
 
-    getComparison(): WHERE_COMPARE | null {
-        return this.comparison;
+    getComparison(): WHERE_COMPARE | undefined {
+        const operation = this.getOperation();
+        if (!operation || !("comparison" in operation)) return undefined;
+        return (operation as CompareOperation).comparison;
     }
 
     getChildren(): WhereBuilder[] {
@@ -156,6 +197,6 @@ export class WhereBuilder {
     }
 
     getInvert(): boolean | undefined {
-        return this.invert;
+        return this.getOperation()?.invert;
     }
 }

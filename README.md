@@ -526,6 +526,15 @@ The nested method allows a subquery to be used to generate a given value to be c
 | where: | WhereBuilder | The search on the external table to filter results |
 | invert | Boolean | If true, uses a NOT IN clause instead of an IN clause |
 
+#### in
+
+This method allows the WhereBuilder to check if a field's value is contained inside an array (using an IN clause)
+
+| Param | Type | Description |
+| -- | -- | -- |
+| field | String | The field name to check |
+| value | Any[] | A list of values to check against |
+
 ### Types
 
 #### WhereArithmaticValue

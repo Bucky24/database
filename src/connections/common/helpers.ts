@@ -44,6 +44,8 @@ function extractWhereValue(obj: any, value: WhereBuilderValue): any {
         return value;
     }
 
+    if (Array.isArray(value)) return value;
+
     // must be an object then
     const valueAsObj = value as Object;
 
@@ -144,6 +146,17 @@ export async function doesRowMatchClause(whereClause: WhereBuilder | NestedObjec
                 return !nestedResults.includes(searchValue);
             }
             return nestedResults.includes(searchValue);
+        } else if (whereClause.getType() === WHERE_TYPE.IN) {
+            const key = whereClause.getField();
+            if (key === null) {
+                // we can't really compare against a null field
+                return false;
+            }
+            const list = extractWhereValue(obj, whereClause.getValue());
+            const value = obj[key];
+
+            const includes = list.includes(value);
+            return whereClause.getInvert() ? !includes : includes;
         } else {
             throw new Error(`Unknown WhereBuilder type ${whereClause.getType()}`);
         }

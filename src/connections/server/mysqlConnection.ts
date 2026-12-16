@@ -94,8 +94,8 @@ export default class MysqlConnection extends Connection {
         }
     }
 
-    static _getValueForType(type: FIELD_TYPE, value: any) {
-        if (type === FIELD_TYPE.STRING) {
+    static _makeSafeValue(value: any) {
+        if (typeof value === "string") {
             return `"${value}"`;
         }
 
@@ -378,6 +378,18 @@ export default class MysqlConnection extends Connection {
                     where: query,
                     values: childValues,
                 };
+            } else if (whereClause.getType() === WHERE_TYPE.IN) {
+                const preparedValues: any[] = [];
+                const questionMarks: string[] = [];
+                whereClause.getValue().forEach((value: any) => {
+                    preparedValues.push(MysqlConnection._makeSafeValue(value));
+                    questionMarks.push("?");
+                });
+                const query = `\`${whereClause.getField()}\` ${whereClause.getInvert() ? 'not' : ''} in (${questionMarks.join(", ")})`;
+                return {
+                    where: query,
+                    values: preparedValues,
+                }
             } else {
                 throw new Error(`Unknown WhereBuilder type ${whereClause.getType()}`);
             }
